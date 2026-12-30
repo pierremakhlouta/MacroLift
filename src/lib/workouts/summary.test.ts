@@ -120,4 +120,11 @@ describe("cardio", () => {
   it("best cardio set is the longest distance", () => {
     expect(bestSet(run)).toEqual(run.sets[0]);
   });
+
+  it("the faster set wins over the same distance; the longer one wins without a distance", () => {
+    const timed = (duration_seconds: number | null, distance_m: number | null) => ({ reps: null, weight_kg: null, duration_seconds, distance_m });
+    const best = (...sets: ReturnType<typeof timed>[]) => bestSet({ load_type_snapshot: "cardio", sets });
+    expect(best(timed(1700, 5000), timed(1500, 5000), timed(null, 5000))).toEqual(timed(1500, 5000));
+    expect(best(timed(600, null), timed(900, null))).toEqual(timed(900, null));
+  });
 });

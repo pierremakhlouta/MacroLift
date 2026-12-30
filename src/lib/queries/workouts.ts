@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useAuth } from "@/components/providers";
 import { getSupabase } from "@/lib/supabase/client";
 import type { Tables } from "@/lib/supabase/database.types";
+import type { ProgressWorkout } from "@/lib/workouts/progress";
 import type { PastExercise } from "@/lib/workouts/records";
 
 export type HistorySet = Pick<Tables<"workout_sets">, "id" | "position" | "reps" | "weight_kg" | "duration_seconds" | "distance_m" | "is_warmup" | "notes">;
@@ -50,6 +51,36 @@ export function useWorkoutHistory() {
       return (data as unknown as HistoryWorkout[]).map(sortWorkout);
     },
     getNextPageParam: (last, pages) => (last.length < PAGE_SIZE ? undefined : pages.length * PAGE_SIZE),
+  });
+}
+
+const PROGRESS_PAGE = 500;
+
+/** Every completed workout with only what progress needs. Shares the history key, so edits refresh both. */
+export function useCompletedWorkouts() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["workout-history", user?.id, "progress"],
+    enabled: Boolean(user),
+    queryFn: async (): Promise<ProgressWorkout[]> => {
+      const all: ProgressWorkout[] = [];
+      for (;;) {
+        const { data, error } = await getSupabase()
+          .from("workout_sessions")
+          .select(
+            "id, routine_id, started_at, exercises:session_exercises(exercise_id, exercise_name_snapshot, load_type_snapshot, " +
+              "sets:workout_sets(position, reps, weight_kg, duration_seconds, distance_m, is_warmup))",
+          )
+          .eq("status", "completed")
+          .order("started_at", { ascending: false })
+          .order("id")
+          .order("position", { referencedTable: "session_exercises.workout_sets" })
+          .range(all.length, all.length + PROGRESS_PAGE - 1);
+        if (error) throw new Error(error.message);
+        all.push(...(data as unknown as ProgressWorkout[]));
+        if (data.length < PROGRESS_PAGE) return all;
+      }
+    },
   });
 }
 

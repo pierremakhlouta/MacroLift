@@ -2,14 +2,19 @@
 
 import { LineChart, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { fmtNutrient } from "@/components/nutrition/format";
 import { formatDay, signed } from "@/components/progress/weight-section";
 import { ButtonLink, Card } from "@/components/ui";
-import { changeOver, isoDaysAgo, since } from "@/lib/body/trend";
+import { describeSet } from "@/components/workouts/workout-history-card";
+import { changeOver, isoDaysAgo, since, weekStart } from "@/lib/body/trend";
+import { toLocalIsoDate } from "@/lib/dates";
 import { useToday } from "@/lib/hooks/use-today";
 import { dayTotals, remainingFor } from "@/lib/nutrition/totals";
 import { useWeightEntries } from "@/lib/queries/body";
 import { useDiaryDay, useTargetForDate } from "@/lib/queries/nutrition";
+import { useCompletedWorkouts } from "@/lib/queries/workouts";
+import { exerciseLogs, newBests } from "@/lib/workouts/progress";
 import { formatWeight, weightFromKg, weightUnitLabel, type UnitSystem } from "@/lib/units";
 
 export function NutritionTodayCard() {
@@ -61,11 +66,17 @@ function NutritionToday({ date }: { date: string }) {
 
 export function RecentProgressCard({ units }: { units: UnitSystem }) {
   const entries = useWeightEntries();
+  const workouts = useCompletedWorkouts();
   const today = useToday();
   const all = (entries.data ?? []).map((e) => ({ date: e.measured_on, value: e.weight_kg }));
   const latest = all[all.length - 1];
   const change = today ? changeOver(since(all, isoDaysAgo(today, 30))) : null;
   const unit = weightUnitLabel(units);
+
+  const done = workouts.data ?? [];
+  const thisWeek = today ? done.filter((w) => toLocalIsoDate(new Date(w.started_at)) >= weekStart(today)).length : 0;
+  const best = newBests(exerciseLogs(done)).at(-1);
+  const failed = entries.error || workouts.error;
 
   return (
     <Card aria-labelledby="recent-progress">
@@ -73,23 +84,50 @@ export function RecentProgressCard({ units }: { units: UnitSystem }) {
         <LineChart aria-hidden className="size-5 text-accent" />
         <h2 id="recent-progress" className="text-lg font-semibold">Recent progress</h2>
       </div>
-      {latest ? (
-        <div className="mt-2 space-y-1 text-sm">
-          <p>
-            Latest weigh-in: <strong>{formatWeight(latest.value, units)}</strong> <span className="text-muted">on {formatDay(latest.date)}</span>
-          </p>
-          {change && (
-            <p className="text-muted">
-              {signed(weightFromKg(change.delta, units), 1)} {unit} in the last 30 days
-            </p>
-          )}
-        </div>
+      {entries.isPending || workouts.isPending || !today ? (
+        <p className="mt-2 text-sm text-muted">Loading…</p>
+      ) : failed ? (
+        <p className="mt-2 text-sm text-muted">Couldn&apos;t load your progress.</p>
       ) : (
-        <p className="mt-2 text-sm text-muted">{entries.isPending ? "Loading…" : "No weigh-ins yet."}</p>
+        <dl className="mt-3 space-y-2 text-sm">
+          <Row label="This week">
+            {thisWeek} {thisWeek === 1 ? "workout" : "workouts"}
+          </Row>
+          {best && (
+            <Row label="Latest new best" note={formatDay(best.date)}>
+              {best.name} {describeSet(best.set, { load_type_snapshot: best.loadType }, units)}
+            </Row>
+          )}
+          {latest && (
+            <Row
+              label="Body weight"
+              note={change ? `${signed(weightFromKg(change.delta, units), 1)} ${unit} in the last 30 days` : formatDay(latest.date)}
+            >
+              {formatWeight(latest.value, units)}
+            </Row>
+          )}
+        </dl>
       )}
-      <Link href="/progress" className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">
-        {latest ? "See trends" : "Log your weight"}
-      </Link>
+      <div className="mt-2 flex flex-wrap gap-x-5">
+        <Link href="/progress" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">
+          See gym progress
+        </Link>
+        <Link href="/progress/body" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">
+          Log your weight
+        </Link>
+      </div>
     </Card>
+  );
+}
+
+function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 text-right">
+        <span className="font-semibold">{children}</span>
+        {note && <span className="block text-xs text-muted">{note}</span>}
+      </dd>
+    </div>
   );
 }

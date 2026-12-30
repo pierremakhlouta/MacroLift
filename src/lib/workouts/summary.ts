@@ -96,7 +96,7 @@ export function workoutSummary(input: {
 
 /**
  * Best logged set for a summary line: heaviest weight (then most reps); most reps if unweighted;
- * for cardio, the longest distance (then the longest time).
+ * for cardio, the longest distance (then the fastest), or the longest time if no distance.
  */
 export function bestSet(ex: SummaryExercise): SummarySet | null {
   let best: SummarySet | null = null;
@@ -109,7 +109,9 @@ export function bestSet(ex: SummaryExercise): SummarySet | null {
     if (ex.load_type_snapshot === "cardio") {
       const d = s.distance_m ?? -1;
       const bd = best.distance_m ?? -1;
-      if (d > bd || (d === bd && (s.duration_seconds ?? 0) > (best.duration_seconds ?? 0))) best = s;
+      const longer = (s.duration_seconds ?? 0) > (best.duration_seconds ?? 0);
+      const faster = (s.duration_seconds || Infinity) < (best.duration_seconds || Infinity);
+      if (d > bd || (d === bd && (d > 0 ? faster : longer))) best = s;
       continue;
     }
     const w = s.weight_kg ?? -1;

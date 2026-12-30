@@ -91,7 +91,7 @@ test("build, reorder, save, reload and delete a routine with optional targets", 
   const user = await signInAsNewUser(page, "routine");
   await page.goto("/workouts");
   await expect(page.getByText("No routines yet")).toBeVisible();
-  await page.getByRole("link", { name: "New routine" }).click();
+  await page.getByRole("link", { name: "Create your first routine" }).click();
 
   // Name required.
   await page.getByRole("button", { name: "Save routine" }).click();

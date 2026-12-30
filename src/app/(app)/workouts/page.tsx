@@ -1,7 +1,7 @@
 "use client";
 
-import { BookOpen, ChevronRight, Dumbbell, Plus } from "lucide-react";
-import { StartRoutineButton, StartWorkoutCard } from "@/components/workouts/start-workout-card";
+import { BookOpen, ChevronRight, Dumbbell, History, Plus } from "lucide-react";
+import { CreateFirstRoutineLink, ResumeWorkoutCard, StartRoutineButton } from "@/components/workouts/start-workout-card";
 import Link from "next/link";
 import { ButtonLink, EmptyState, PageHeader, QueryState } from "@/components/ui";
 import { useRoutines } from "@/lib/queries/routines";
@@ -15,27 +15,34 @@ export default function WorkoutsPage() {
       <PageHeader
         title="Workouts"
         actions={
-          <ButtonLink href="/workouts/exercises" variant="secondary">
-            <BookOpen aria-hidden className="size-4" /> Exercise library
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/workouts/history" variant="secondary">
+              <History aria-hidden className="size-4" /> History
+            </ButtonLink>
+            <ButtonLink href="/workouts/exercises" variant="secondary">
+              <BookOpen aria-hidden className="size-4" /> Exercises
+            </ButtonLink>
+          </div>
         }
       />
 
       <div className="space-y-6">
-        <StartWorkoutCard />
+        <ResumeWorkoutCard />
 
         <section aria-labelledby="routines-heading" className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h2 id="routines-heading" className="text-lg font-semibold">Routines</h2>
-            <ButtonLink href="/workouts/routines/new">
-              <Plus aria-hidden className="size-4" /> New routine
-            </ButtonLink>
+            {!!routines.data?.length && (
+              <ButtonLink href="/workouts/routines/new" variant="secondary">
+                <Plus aria-hidden className="size-4" /> New routine
+              </ButtonLink>
+            )}
           </div>
 
           <QueryState isPending={routines.isPending} error={routines.error} onRetry={() => routines.refetch()} loadingLabel="Loading routines" />
 
           {routines.data?.length === 0 && (
-            <EmptyState icon={<Dumbbell aria-hidden className="size-8" />} title="No routines yet">
+            <EmptyState icon={<Dumbbell aria-hidden className="size-8" />} title="No routines yet" action={<CreateFirstRoutineLink />}>
               Save a list of exercises with optional set and rep targets, then start it with one tap.
             </EmptyState>
           )}

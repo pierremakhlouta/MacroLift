@@ -19,7 +19,7 @@ export default function WorkoutHistoryPage() {
       <QueryState isPending={history.isPending} error={history.error} onRetry={() => history.refetch()} loadingLabel="Loading history" />
 
       {history.isSuccess && workouts.length === 0 && (
-        <EmptyState icon={<History aria-hidden className="size-8" />} title="No finished workouts yet" action={<ButtonLink href="/workouts">Start a workout</ButtonLink>}>
+        <EmptyState icon={<History aria-hidden className="size-8" />} title="No finished workouts yet" action={<ButtonLink href="/workouts">Choose a routine</ButtonLink>}>
           Workouts appear here after you finish them.
         </EmptyState>
       )}

@@ -6,20 +6,36 @@ const status = (page: Page) => page.getByRole("status").filter({ hasText: /Saved
 const weight = (page: Page, exercise: string, n: number) => page.getByLabel(new RegExp(`^${exercise}, set ${n} (weight|\\+ weight|assist) in`));
 const reps = (page: Page, exercise: string, n: number) => page.getByLabel(`${exercise}, set ${n} reps`);
 
-async function startEmptyWithExercise(page: Page, exercise = "Barbell Bench Press", search = "bench pr") {
+type User = Awaited<ReturnType<typeof signInAsNewUser>>;
+
+async function createRoutine(user: User, name: string, exercise: string, targets: { sets?: number; reps?: number } = {}) {
+  const { data: ex } = await user.db.from("exercises").select("id").eq("name", exercise).single();
+  const id = randomUUID();
+  const { error } = await user.db.rpc("save_routine", {
+    p_id: id,
+    p_name: name,
+    p_notes: "",
+    p_items: [{
+      id: randomUUID(), exercise_id: ex!.id, notes: null,
+      target_sets: targets.sets ?? null, target_reps_min: targets.reps ?? null, target_reps_max: targets.reps ?? null,
+    }],
+  });
+  expect(error).toBeNull();
+  return id;
+}
+
+/** Start a one-exercise routine; it has no targets, so it opens with one blank set. */
+async function startRoutine(page: Page, user: User, exercise = "Barbell Bench Press", name = "My routine") {
+  await createRoutine(user, name, exercise);
   await page.goto("/workouts");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
+  await page.getByRole("button", { name: `Start ${name}` }).click();
   await page.waitForURL("**/workouts/active");
-  await page.getByRole("button", { name: "Add exercise" }).click();
-  await page.getByRole("dialog").getByLabel("Search exercises").fill(search);
-  await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${exercise}`) }).click();
-  await expect(reps(page, exercise, 1)).toBeVisible();
 }
 
 test("log sets in imperial units, autosave, and resume after a refresh", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-log");
   await user.db.from("profiles").update({ unit_system: "imperial" }).eq("id", user.id);
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
 
   await weight(page, "Barbell Bench Press", 1).fill("135");
   await reps(page, "Barbell Bench Press", 1).fill("8");
@@ -45,7 +61,7 @@ test("log sets in imperial units, autosave, and resume after a refresh", async (
 
 test("invalid input is flagged and not saved; blank stays blank", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-invalid");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await reps(page, "Barbell Bench Press", 1).fill("8.5");
   await expect(page.getByText("Enter a whole number")).toBeVisible();
   await weight(page, "Barbell Bench Press", 1).fill("-20");
@@ -60,7 +76,7 @@ test("invalid input is flagged and not saved; blank stays blank", async ({ page 
 
 test("keeps edits while offline and uploads them on reconnect", async ({ page, context }) => {
   const user = await signInAsNewUser(page, "wk-offline");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await expect(status(page)).toHaveText(/Saved/);
 
   await context.setOffline(true);
@@ -82,7 +98,7 @@ test("keeps edits while offline and uploads them on reconnect", async ({ page, c
 
 test("finish shows a summary, then history shows summaries with expandable details", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-finish");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await page.getByLabel("Workout name").fill("Chest day");
   await weight(page, "Barbell Bench Press", 1).fill("60");
   await reps(page, "Barbell Bench Press", 1).fill("10");
@@ -115,19 +131,13 @@ test("finish shows a summary, then history shows summaries with expandable detai
 
   // No active workout remains.
   await page.goto("/workouts");
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start My routine" })).toBeEnabled();
   await user.cleanup();
 });
 
 test("start from a routine shows target snapshots and pre-filled blank sets", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-routine");
-  const { data: ex } = await user.db.from("exercises").select("id").eq("name", "Barbell Back Squat").single();
-  await user.db.rpc("save_routine", {
-    p_id: randomUUID(),
-    p_name: "Leg Day",
-    p_notes: "",
-    p_items: [{ id: randomUUID(), exercise_id: ex!.id, target_sets: 3, target_reps_min: 5, target_reps_max: 5, notes: null }],
-  });
+  await createRoutine(user, "Leg Day", "Barbell Back Squat", { sets: 3, reps: 5 });
   await page.goto("/workouts");
   await page.getByRole("button", { name: "Start Leg Day" }).click();
   await page.waitForURL("**/workouts/active");
@@ -145,7 +155,7 @@ test("start from a routine shows target snapshots and pre-filled blank sets", as
 
 test("undo a removed set and discard a workout", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-undo");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await reps(page, "Barbell Bench Press", 1).fill("5");
   await page.getByRole("button", { name: "Add set to Barbell Bench Press" }).click();
   await reps(page, "Barbell Bench Press", 2).fill("4");
@@ -161,14 +171,14 @@ test("undo a removed set and discard a workout", async ({ page }) => {
   await page.getByRole("button", { name: "Discard workout" }).click();
   await page.getByRole("dialog", { name: "Discard this workout?" }).getByRole("button", { name: "Discard workout" }).click();
   await page.waitForURL("**/workouts");
-  await expect(page.getByRole("button", { name: "Start empty workout" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start My routine" })).toBeEnabled();
   await expect.poll(async () => (await user.db.from("workout_sessions").select("id")).data?.length).toBe(0);
   await user.cleanup();
 });
 
 test("conflicting edits from another device are surfaced, not overwritten", async ({ page, browser }) => {
   const user = await signInAsNewUser(page, "wk-conflict");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await expect(status(page)).toHaveText(/Saved/);
 
   // Second device: same account, separate browser context.
@@ -211,7 +221,7 @@ test("conflicting edits from another device are surfaced, not overwritten", asyn
 
 test("workout pages are accessible and fit the viewport @responsive", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-a11y");
-  await startEmptyWithExercise(page);
+  await startRoutine(page, user);
   await weight(page, "Barbell Bench Press", 1).fill("100");
   await reps(page, "Barbell Bench Press", 1).fill("5");
   await expect(status(page)).toHaveText(/Saved/);
@@ -235,13 +245,7 @@ test("workout pages are accessible and fit the viewport @responsive", async ({ p
 
 test("cardio is logged as distance and time, not weight and reps", async ({ page }) => {
   const user = await signInAsNewUser(page, "wk-cardio");
-  await page.goto("/workouts");
-  await page.getByRole("button", { name: "Start empty workout" }).click();
-  await page.waitForURL("**/workouts/active");
-  await page.getByLabel("Workout name").fill("Run");
-  await page.getByRole("button", { name: "Add exercise" }).click();
-  await page.getByRole("dialog").getByLabel("Search exercises").fill("treadmill");
-  await page.getByRole("dialog").getByRole("button", { name: /^Treadmill/ }).click();
+  await startRoutine(page, user, "Treadmill", "Run");
 
   const distance = page.getByLabel("Treadmill, set 1 distance in km");
   const time = page.getByLabel("Treadmill, set 1 time, in minutes or minutes:seconds");
@@ -306,8 +310,8 @@ test("each exercise shows its best set from any earlier workout, not just the sa
   await past("2026-10-20T10:00:00Z", "Push A", [{ reps: 5, weight_kg: 80 }, { reps: 8, weight_kg: 70 }]);
   await past("2026-11-03T10:00:00Z", "Upper", [{ reps: 10, weight_kg: 100, is_warmup: true }, { reps: 8, weight_kg: 60 }, { reps: 6, weight_kg: 65 }]);
 
-  // An empty workout (no routine) still finds the bench history.
-  await startEmptyWithExercise(page);
+  // A brand new routine still finds the bench history.
+  await startRoutine(page, user);
   const card = page.getByRole("region", { name: "1. Barbell Bench Press" });
   // 80 × 5 beats the later 65 × 6 and the 100 kg warm-up.
   await expect(card.getByText(/^Best 80 kg × 5 · /)).toBeVisible();
@@ -319,5 +323,33 @@ test("each exercise shows its best set from any earlier workout, not just the sa
   await page.getByRole("dialog").getByRole("button", { name: /^Pull-Up/ }).click();
   await expect(page.getByRole("region", { name: "2. Pull-Up" }).getByText("First time logging this exercise")).toBeVisible();
   await expectNoA11yViolations(page);
+  await user.cleanup();
+});
+
+test("workouts start from routines only: the dashboard lists the most recently used first", async ({ page }) => {
+  const user = await signInAsNewUser(page, "wk-start");
+  // Nothing to start yet: one clear next step.
+  await expect(page.getByRole("link", { name: "Create your first routine" })).toHaveAttribute("href", "/workouts/routines/new");
+  await expect(page.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+
+  const push = await createRoutine(user, "Push", "Barbell Bench Press");
+  const legs = await createRoutine(user, "Legs", "Barbell Back Squat");
+  await createRoutine(user, "Never done", "Barbell Curl");
+  await createRoutine(user, "Also never done", "Barbell Curl");
+  for (const [routine_id, at] of [[push, "2026-11-01T10:00:00Z"], [legs, "2026-11-03T10:00:00Z"]]) {
+    const { error } = await user.db.from("workout_sessions").insert({ id: randomUUID(), routine_id, status: "completed", started_at: at, completed_at: at });
+    expect(error).toBeNull();
+  }
+
+  await page.reload();
+  const starts = page.getByRole("region", { name: "Start a workout" }).getByRole("button", { name: /^Start/ });
+  await expect(starts).toHaveCount(3);
+  await expect(starts.nth(0)).toHaveAccessibleName("Start Legs");
+  await expect(starts.nth(1)).toHaveAccessibleName("Start Push");
+  await expect(page.getByRole("link", { name: "All routines" })).toBeVisible();
+
+  await starts.nth(0).click();
+  await page.waitForURL("**/workouts/active");
+  await expect(page.getByText(/from Legs/)).toBeVisible();
   await user.cleanup();
 });

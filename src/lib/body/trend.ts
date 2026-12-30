@@ -14,6 +14,12 @@ export function isoDaysAgo(today: string, days: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/** The Monday of the week `iso` falls in. */
+export function weekStart(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return isoDaysAgo(iso, (new Date(y, m - 1, d).getDay() + 6) % 7);
+}
+
 export type Change = { delta: number; from: DatedValue; to: DatedValue };
 
 /** Change between the first and last point. Null with fewer than two points. */

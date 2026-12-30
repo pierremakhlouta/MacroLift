@@ -1,25 +1,28 @@
 "use client";
 
-import { Dumbbell, History, Play } from "lucide-react";
+import { Dumbbell, Play, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Alert, Button, ButtonLink, Card } from "@/components/ui";
+import { Alert, Button, ButtonLink, Card, QueryState } from "@/components/ui";
 import { SyncStatusBadge } from "@/components/workouts/sync-status";
-import type { Routine } from "@/lib/queries/routines";
+import { formatWorkoutDate } from "@/components/workouts/workout-history-card";
+import { useRoutines, type Routine } from "@/lib/queries/routines";
+import { useCompletedWorkouts } from "@/lib/queries/workouts";
 import { activeWorkoutStore, useActiveWorkout } from "@/lib/workouts/active-store";
 import { useNow } from "@/lib/hooks/use-now";
+import { routineLastDone } from "@/lib/workouts/progress";
 import { formatDuration } from "@/lib/workouts/summary";
 import { sortedExercises } from "@/lib/workouts/sync-core";
 
-/** Start a workout from a routine or blank; if one exists already, offer to resume it instead. */
+/** Start a workout from a routine; if one exists already, resume it instead. */
 export function useStartWorkout() {
   const router = useRouter();
   const { workout } = useActiveWorkout();
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
-  async function start(routine?: Routine) {
+  async function start(routine: Routine) {
     setError(null);
     if (workout) {
       router.push("/workouts/active");
@@ -34,7 +37,7 @@ export function useStartWorkout() {
         return;
       }
       activeWorkoutStore.start({
-        routine: routine && {
+        routine: {
           id: routine.id,
           name: routine.name,
           exercises: routine.items
@@ -60,64 +63,119 @@ export function useStartWorkout() {
   return { start, starting, error, hasActive: Boolean(workout) };
 }
 
-export function StartWorkoutCard({ showHistoryLink = true }: { showHistoryLink?: boolean }) {
-  const { workout, status, loaded } = useActiveWorkout();
-  const { start, starting, error } = useStartWorkout();
+/** The workout in progress, if there is one. */
+export function ResumeWorkoutCard() {
+  const { workout, status } = useActiveWorkout();
   const now = useNow();
+  if (!workout) return null;
 
   return (
-    <Card aria-labelledby="start-heading">
+    <Card aria-labelledby="resume-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Dumbbell aria-hidden className="size-5 text-accent" />
-          <h2 id="start-heading" className="text-lg font-semibold">
-            {workout ? "Workout in progress" : "Start a workout"}
-          </h2>
+          <h2 id="resume-heading" className="text-lg font-semibold">Workout in progress</h2>
         </div>
-        {workout && <SyncStatusBadge status={status} compact />}
+        <SyncStatusBadge status={status} compact />
       </div>
-      {error && <Alert tone="error" className="mt-3">{error}</Alert>}
-      {workout ? (
-        <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted">
-            {workout.session.name || workout.session.routine_name_snapshot || "Workout"} · started{" "}
-            {formatDuration(now - Date.parse(workout.session.started_at))} ago · {sortedExercises(workout).length} exercises
-          </p>
-          <ButtonLink href="/workouts/active" className="w-full sm:w-auto">
-            <Play aria-hidden className="size-4" /> Resume workout
-          </ButtonLink>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button onClick={() => start()} loading={starting} disabled={!loaded && !workout}>
-            <Play aria-hidden className="size-4" /> Start empty workout
-          </Button>
-          <p className="text-xs text-muted">Or start one of your routines below.</p>
-        </div>
-      )}
-      {showHistoryLink && (
-        <Link href="/workouts/history" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-accent underline underline-offset-4">
-          <History aria-hidden className="size-4" /> Workout history
-        </Link>
-      )}
+      <div className="mt-3 space-y-3">
+        <p className="text-sm text-muted">
+          {workout.session.name || workout.session.routine_name_snapshot || "Workout"} · started{" "}
+          {formatDuration(now - Date.parse(workout.session.started_at))} ago · {sortedExercises(workout).length} exercises
+        </p>
+        <ButtonLink href="/workouts/active" className="w-full sm:w-auto">
+          <Play aria-hidden className="size-4" /> Resume workout
+        </ButtonLink>
+      </div>
     </Card>
   );
 }
 
-export function StartRoutineButton({ routine }: { routine: Routine }) {
-  const { start, starting, hasActive } = useStartWorkout();
+const QUICK_ROUTINES = 3;
+
+/** Dashboard: resume the current workout, or start one of the most recently used routines. */
+export function StartWorkoutCard() {
+  const { workout } = useActiveWorkout();
+  const routines = useRoutines();
+  const workouts = useCompletedWorkouts();
+  if (workout) return <ResumeWorkoutCard />;
+
+  const lastDone = routineLastDone(workouts.data ?? []);
+  const doneAt = (r: Routine) => Date.parse(lastDone.get(r.id) ?? "") || 0;
+  const recent = [...(routines.data ?? [])].sort((a, b) => doneAt(b) - doneAt(a));
+
   return (
-    <Button
-      variant="secondary"
-      className="shrink-0"
-      loading={starting}
-      disabled={hasActive || routine.items.length === 0}
-      onClick={() => start(routine)}
-      aria-label={`Start ${routine.name}`}
-      title={hasActive ? "Finish or discard your current workout first" : undefined}
-    >
-      <Play aria-hidden className="size-4" /> Start
-    </Button>
+    <Card aria-labelledby="start-heading">
+      <div className="flex items-center gap-3">
+        <Dumbbell aria-hidden className="size-5 text-accent" />
+        <h2 id="start-heading" className="text-lg font-semibold">Start a workout</h2>
+      </div>
+      <div className="mt-3">
+        {/* Wait for both, so the buttons never reorder under a finger. */}
+        {routines.isPending || workouts.isPending || routines.error ? (
+          <QueryState
+            isPending={routines.isPending || workouts.isPending}
+            error={routines.error}
+            onRetry={() => routines.refetch()}
+            loadingLabel="Loading routines"
+          />
+        ) : recent.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted">A routine is your list of exercises. Save it once, then start it with one tap.</p>
+            <CreateFirstRoutineLink />
+          </div>
+        ) : (
+          <>
+            <ul className="divide-y divide-border">
+              {recent.slice(0, QUICK_ROUTINES).map((r) => {
+                const last = lastDone.get(r.id);
+                return (
+                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{r.name}</p>
+                      <p className="text-xs text-muted">{last ? `Last done ${formatWorkoutDate(last)}` : "Not done yet"}</p>
+                    </div>
+                    <StartRoutineButton routine={r} />
+                  </li>
+                );
+              })}
+            </ul>
+            {recent.length > QUICK_ROUTINES && (
+              <Link href="/workouts" className="mt-1 inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">
+                All routines
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export function CreateFirstRoutineLink() {
+  return (
+    <ButtonLink href="/workouts/routines/new">
+      <Plus aria-hidden className="size-4" /> Create your first routine
+    </ButtonLink>
+  );
+}
+
+export function StartRoutineButton({ routine }: { routine: Routine }) {
+  const { start, starting, error, hasActive } = useStartWorkout();
+  const { loaded } = useActiveWorkout();
+  return (
+    <div className="shrink-0">
+      <Button
+        loading={starting}
+        disabled={!loaded || hasActive || routine.items.length === 0}
+        onClick={() => start(routine)}
+        aria-label={`Start ${routine.name}`}
+        title={hasActive ? "Finish or discard your current workout first" : undefined}
+      >
+        <Play aria-hidden className="size-4" /> Start
+      </Button>
+      {error && <Alert tone="error" className="mt-2 max-w-56">{error}</Alert>}
+    </div>
   );
 }
 

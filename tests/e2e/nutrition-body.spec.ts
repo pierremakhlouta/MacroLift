@@ -27,7 +27,7 @@ test("log weight in imperial units, see the trend chart and table, edit and undo
     { measured_on: daysAgo(10), weight_kg: 81 },
   ]);
 
-  await page.goto("/progress");
+  await page.goto("/progress/body");
   await page.getByLabel("Weight", { exact: true }).fill("176.4");
   await page.getByRole("button", { name: "Save weigh-in" }).click();
   await expect(page.getByText(/Saved 176\.4 lb for/)).toBeVisible();
@@ -62,7 +62,7 @@ test("log weight in imperial units, see the trend chart and table, edit and undo
 
 test("log body measurements and view a per-site trend with a table", async ({ page }) => {
   const user = await signInAsNewUser(page, "pr-measure");
-  await page.goto("/progress");
+  await page.goto("/progress/body");
   await page.getByRole("button", { name: "Save measurements" }).click();
   await expect(page.getByText("Enter at least one measurement")).toBeVisible();
 
@@ -189,7 +189,7 @@ test("nutrition and progress pages are accessible and fit the viewport @responsi
     p_meal: "lunch",
     p_items: [{ id: crypto.randomUUID(), food_name: "Sandwich", serving_size: 1, serving_unit: "serving", calories_kcal: 450, protein_g: 20, quantity: 1 }],
   });
-  for (const path of ["/progress", "/nutrition", "/nutrition/foods", "/nutrition/meals", "/dashboard"]) {
+  for (const path of ["/progress/body", "/nutrition", "/nutrition/foods", "/nutrition/meals", "/dashboard"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoHorizontalScroll(page);

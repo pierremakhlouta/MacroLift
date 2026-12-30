@@ -12,7 +12,7 @@ import { Alert, Button, ButtonLink, Card, EmptyState, Spinner, TextAreaField, Te
 import { SetRow, weightColumnLabel } from "@/components/workouts/set-row";
 import { describeSet } from "@/components/workouts/workout-history-card";
 import { SyncStatusBadge, syncDetail } from "@/components/workouts/sync-status";
-import { useUnitSystem } from "@/lib/queries/profile";
+import { useProfile, useUnitSystem } from "@/lib/queries/profile";
 import { useExerciseHistory } from "@/lib/queries/workouts";
 import { formatTarget } from "@/lib/routines/targets";
 import { distanceUnitLabel, formatDistance, formatSeconds, formatWeight, weightUnitLabel } from "@/lib/units";
@@ -34,6 +34,7 @@ export default function ActiveWorkoutPage() {
   const queryClient = useQueryClient();
   const { loaded, workout, status, error, finishedSessionId, notice, generation } = useActiveWorkout();
   const units = useUnitSystem();
+  const profile = useProfile();
   const history = useExerciseHistory((workout?.exercises ?? []).flatMap((e) => (e.exercise_id ? [e.exercise_id] : [])));
   const now = useNow();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -47,13 +48,17 @@ export default function ActiveWorkoutPage() {
   useEffect(() => {
     if (finishedSessionId) {
       activeWorkoutStore.dismissFinished();
-      // The finished workout now counts toward every exercise's "Best".
+      // The finished workout now counts toward history, progress and every exercise's "Best".
+      void queryClient.invalidateQueries({ queryKey: ["workout-history"] });
       void queryClient.invalidateQueries({ queryKey: ["exercise-history"] });
       router.replace(`/workouts/history/${finishedSessionId}?finished=1`);
     }
   }, [finishedSessionId, queryClient, router]);
 
-  if (!loaded && !workout) return <Spinner label="Loading your workout" />;
+  // Wait for kg / lb: a weight typed before the units arrive would be saved in the wrong one.
+  // Offline the profile can't load, so logging carries on without waiting.
+  const unitsLoading = profile.isPending && profile.fetchStatus === "fetching";
+  if ((!loaded && !workout) || (workout && unitsLoading)) return <Spinner label="Loading your workout" />;
 
   if (!workout) {
     return (
@@ -66,9 +71,9 @@ export default function ActiveWorkoutPage() {
         <EmptyState
           icon={<Dumbbell aria-hidden className="size-8" />}
           title="No workout in progress"
-          action={<ButtonLink href="/workouts">Start a workout</ButtonLink>}
+          action={<ButtonLink href="/workouts">Choose a routine</ButtonLink>}
         >
-          Start a blank workout or one of your routines.
+          Start one of your routines to begin logging.
         </EmptyState>
       </>
     );

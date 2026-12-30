@@ -7,7 +7,7 @@ on free tiers only.
 ## Features
 
 - **Workouts:** a library of 81 built-in exercises plus your own, live search, and routines with target sets and
-  rep ranges. Cardio (treadmill, bike, rowing…) is logged as distance and time instead of weight and reps. Active-workout logging autosaves on the device, works through dropped connections,
+  rep ranges. Every workout starts from a routine, and exercises can be added along the way. Cardio (treadmill, bike, rowing…) is logged as distance and time instead of weight and reps. Active-workout logging autosaves on the device, works through dropped connections,
   resumes after a closed tab, and syncs with conflict detection. History shows sets, reps and volume.
 - **Nutrition:**
   - A daily diary by meal, with saved foods (or optional USDA FoodData Central search) and saved meals.
@@ -18,7 +18,9 @@ on free tiers only.
 - **Maintenance estimate:** Mifflin–St Jeor × activity factor, with every input and step shown.
   - The male (+5) or female (−161) coefficient is an explicit choice, never inferred.
   - It is display-only and never sets a target.
-- **Progress:** weigh-ins and body measurements, an accessible trend chart (keyboard and table) and period changes. No BMI.
+- **Progress:** two tabs, worked out live from what you've logged.
+  - *Gym:* workouts per week, new bests, a trend and chart for each exercise, and weekly sets per muscle.
+  - *Body:* weigh-ins and body measurements, an accessible trend chart (keyboard and table) and period changes. No BMI.
 - Metric or imperial units (stored canonically in kg/cm), dark theme, and WCAG 2.2 AA checks at 360, 768 and 1280 px.
 
 ## Local development
