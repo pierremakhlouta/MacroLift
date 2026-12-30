@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { EstimateDetailsForm } from "@/components/estimate-details-form";
+import { ExportDataCard } from "@/components/export-data-card";
 import { MaintenanceCard } from "@/components/nutrition/maintenance-card";
 import { signOut, useAuth } from "@/components/providers";
 import { Alert, Button, Card, PageHeader, QueryState, SegmentedRadio, TextField } from "@/components/ui";
@@ -78,6 +79,8 @@ export default function ProfilePage() {
             </Link>
           </div>
         </Card>
+
+        <ExportDataCard />
 
         <DeleteAccountCard />
       </div>

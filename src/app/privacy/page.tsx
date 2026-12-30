@@ -55,7 +55,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          All run on free plans, which don&apos;t include automatic backups, so keep your own copy of anything important.
+          All run on free plans, which don&apos;t include automatic backups, so keep your own copy: Profile → Export my data downloads
+          everything you&apos;ve logged.
         </p>
 
         <h2>Cookies and browser storage</h2>
@@ -70,8 +71,8 @@ export default function PrivacyPage() {
         <h2>Deleting your data</h2>
         <p>
           You can delete your account at any time from Profile → Delete account. This permanently removes your account and
-          all data you logged. Any copy the owner made as a backup is deleted the next time backups are replaced. For a copy of
-          your data or any question, email{" "}
+          all data you logged. Any copy the owner made as a backup is deleted the next time backups are replaced. You can
+          download a copy of your data first from Profile → Export my data. For any question, email{" "}
           <a href={`mailto:${CONTACT}`} className="text-accent underline underline-offset-4">
             {CONTACT}
           </a>

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createSignedInUser, deleteUser } from "../integration/env";
 import { latestAuthLink, signInAsNewUser, uniqueEmail } from "./helpers";
@@ -119,6 +120,24 @@ test("account switch in the same browser clears the previous account's local dat
   expect(keys.some((k) => k.includes(first.id))).toBe(false);
   await first.cleanup();
   await second.cleanup();
+});
+
+test("export my data downloads everything as one file", async ({ page }) => {
+  const user = await signInAsNewUser(page, "export");
+  await user.db.from("weight_entries").insert({ measured_on: "2026-11-01", weight_kg: 71.5 });
+  await page.goto("/profile");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export my data" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^macrolift-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = JSON.parse(await readFile((await download.path())!, "utf8"));
+  expect(file.tables.weight_entries).toMatchObject([{ measured_on: "2026-11-01", weight_kg: 71.5 }]);
+  await expect(page.getByText("Your file is ready. Check your downloads.")).toBeVisible();
+
+  // A failed read says so instead of saving a partial file.
+  await page.route("**/rest/v1/workout_sets*", (r) => r.fulfill({ status: 403, json: { message: "Not allowed" } }));
+  await page.getByRole("button", { name: "Export my data" }).click();
+  await expect(page.getByText("Couldn't export your data")).toBeVisible();
+  await expect(page.getByText("Your file is ready. Check your downloads.")).toBeHidden();
+  await user.cleanup();
 });
 
 test("delete account removes access", async ({ page }) => {

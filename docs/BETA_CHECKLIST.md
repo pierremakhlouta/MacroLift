@@ -45,11 +45,11 @@
   Note: some networks (e.g. company Wi-Fi) block port 5432; use another network for `db push`.
 - ✅ Vercel environment variables set; USDA key absent from public JavaScript; security headers live.
 - ☐ Phone smoke test after deploy (sign up → onboarding → workout → food → weight → sign out).
-- ☐ Tell testers: it's a hobby project on free plans, there are no backups, and it isn't medical advice.
+- ☐ Tell testers: it's a hobby project on free plans, there are no backups (use Export my data in Profile), and it isn't medical advice.
 - ☐ Keep the beta small and non-commercial (Vercel Hobby terms).
 
 ## Known limitations to tell testers
-- No data export yet; ask the owner for a copy.
+- "Export my data" in Profile downloads a copy of everything, but the app can't restore from it yet.
 - Workout recovery covers a lost connection or a closed tab on the same device and browser, not another device.
 - USDA search depends on a shared hourly limit; foods you add are copied, so the diary never depends on it.
 - A paused Supabase project (after a week without use) needs a manual restore before it works again.

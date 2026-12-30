@@ -21,6 +21,7 @@ on free tiers only.
 - **Progress:** two tabs, worked out live from what you've logged.
   - *Gym:* workouts per week, new bests, a trend and chart for each exercise, and weekly sets per muscle.
   - *Body:* weigh-ins and body measurements, an accessible trend chart (keyboard and table) and period changes. No BMI.
+- **Export my data** (Profile): downloads everything in the account as one JSON file.
 - Metric or imperial units (stored canonically in kg/cm), dark theme, and WCAG 2.2 AA checks at 360, 768 and 1280 px.
 
 ## Local development
