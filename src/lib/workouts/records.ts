@@ -1,5 +1,5 @@
 import type { LoadType } from "@/lib/exercises/catalog";
-import { bestSet, isLoggedSet, type SummarySet } from "./summary";
+import { bestSet, type SummarySet } from "./summary";
 
 /** One past appearance of an exercise in a completed workout. */
 export type PastExercise = { started_at: string; load_type_snapshot: LoadType; sets: SummarySet[] };
